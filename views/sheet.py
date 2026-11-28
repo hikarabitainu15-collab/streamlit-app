@@ -48,6 +48,7 @@ defaults = {
     'exp': 0,
     'pinzoro': 0,
     'honor': 0,
+    'ryuha_exchange_mode': False,
     'weapon_exchange_mode': False,
     'item_exchange_mode': False,
     'honor_exchange_mode': False,
