@@ -37,6 +37,7 @@ defaults = {
     'use_exp': 0,
     'first_skill': [],
     'ability_mode': [" "]*18,
+    'ryuha_list_num': 0,
     'weapon_list_num': 1,
     'equipment_part_list': ["頭", "顔", "耳", "首", "背中", "右手", "左手", "腰", "足", "他"],
     'equipment_buf': [0]*15,
