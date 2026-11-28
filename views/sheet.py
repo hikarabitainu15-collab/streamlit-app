@@ -177,12 +177,14 @@ def update_ability_mode(abi_num):
     if ((old_ability in [data["name"] for data in ability_passive_list]) or (st.session_state[f"ability_selectbox_{abi_num}"] in [data["name"] for data in ability_passive_list])):
         update_ability_buf()
         st.rerun("app")
+#流派リスト長さ更新
+def update_ryuha_list_num(num):
+    st.session_state.ryuha_list_num = max(st.session_state.ryuha_list_num + num, 0)
 #武器リスト長さ更新
 def update_weapon_list_num(num):
     st.session_state.weapon_list_num = max(st.session_state.weapon_list_num + num, 1)
     if num < 0:
-        placeholder_money.write(f"##### 所持金:{calcurate_payment()}")
-        #st.rerun("app")
+        st.rerun(["fragment_weapon", "fragment_item"])
 #装飾品バフ更新
 def update_equipment_buf():
     equipment_buf_list = []
@@ -448,6 +450,7 @@ def create_save_data():
         "lv_list":dict(zip(skills_name_list, st.session_state.lv_list)),
         "faith":[st.session_state.faith, st.session_state.get("faith_free", "")],
         "ability":st.session_state.ability_mode,
+        "ryuha_list":ryuha_list,
         "weapon_list":weapon_list,
         "armor_list":armor_list,
         "equipment_list":dict(zip(st.session_state.equipment_part_list, equipment_list)),
@@ -469,6 +472,17 @@ def data_clear():
     for name in skills_name_list:
         st.session_state[f"skill_lv_{name}"] = 0
     sheet_edit()
+#流派入れ替えモードスタート
+def ryuha_exchange_start(ryuha_list):
+    st.session_state.ryuha_list_buffer = ryuha_list
+    st.session_state.ryuha_exchange_mode = True
+#流派入れ替えモード終了
+def ryuha_exchange_end(new_list):
+    for i in range(len(new_list)):
+        for j in range(2):
+            st.session_state[f"ryuha_{i}_{j}"] = new_list[i][j]
+    st.session_state.ryuha_exchange_mode = False
+    del st.session_state.ryuha_list_buffer
 #武器入れ替えモードスタート
 def weapon_exchange_start(weapon_list):
     st.session_state.weapon_list_buffer = weapon_list
@@ -617,6 +631,12 @@ def edit_sheet_all(load_json):
     #戦闘特技
     st.session_state.ability_mode = load_json["ability"]
     update_ability_buf()
+    #流派
+    if "ryuha_list" in load_json:
+        st.session_state.ryuha_list_num = len(load_json["ryuha_list"])
+        for i in range(len(load_json["ryuha_list"])):
+            for j in range(2):
+                st.session_state[f"ryuha_{i}_{j}"] = load_json["ryuha_list"][i][j]
     #武器
     st.session_state.weapon_list_num = len(load_json["weapon_list"])
     for i in range(len(load_json["weapon_list"])):
@@ -1321,6 +1341,44 @@ def skills():
                 with col1_warrior_2:
                     skill_data["skill"][skills_name_list.index(name)]["lv"] = st.number_input(name, value=0, min_value=0, max_value=17, step=1, label_visibility="collapsed", key=f"skill_lv_{name}", on_change=update_lv)
 
+#流派
+@st.fragment
+def ryuha():
+    with st.expander("流派", type="compact"):
+        #入れ替えモード
+        if st.session_state.ryuha_exchange_mode:
+            ryuha_list = st.session_state.ryuha_list_buffer
+            col_ryuha_sort, col_ryuha_another = st.columns([1,2], gap="xxsmall")
+            with col_ryuha_sort:
+                list_buffer = sort_items([f"{i}_{i_list[0]}" for i, i_list in enumerate(st.session_state.ryuha_list_buffer)], direction="vertical", custom_style=sort_style)
+                new_list = []
+                for i, name in enumerate(list_buffer):
+                    j = [f"{i}_{i_list[0]}" for i, i_list in enumerate(st.session_state.ryuha_list_buffer)].index(name)
+                    new_list.append([st.session_state.ryuha_list_buffer[j][0], st.session_state.ryuha_list_buffer[j][1]])
+            with col_ryuha_another:
+                with st.container(gap="xxsmall"):
+                    for i, i_list in enumerate(new_list):
+                        st.text_input(f"流派{i}効果ex", value=i_list[1], label_visibility="collapsed", disabled=True, key=f"ryuha_{i}_1")
+            st.button("入れ替えモード終了", on_click=ryuha_exchange_end, key="ryuha_exchange_end", args=(new_list,))
+            return st.session_state.ryuha_list_buffer
+        #通常モード
+        else:
+            ryuha_list = []
+            with st.container(gap="xxsmall"):
+                for i in range(st.session_state.ryuha_list_num):
+                    ryuha_list_buffer = []
+                    col_ryuha_name, col_ryuha_effect = st.columns([1,2], gap="xxsmall")
+                    with col_ryuha_name:
+                        ryuha_list_buffer.append(st.text_input(f"流派{i}名称", label_visibility="collapsed", key=f"ryuha_{i}_0"))
+                    with col_ryuha_effect:
+                        ryuha_list_buffer.append(st.text_input(f"流派{i}効果", label_visibility="collapsed", key=f"ryuha_{i}_1"))
+                    ryuha_list.append(ryuha_list_buffer)
+            with st.container(horizontal_alignment="left", horizontal=True):
+                st.button("増加", on_click=update_ryuha_list_num, args=(1,), key="ryuha_list_add")
+                st.button("減少", on_click=update_ryuha_list_num, args=(-1,), key="ryuha_list_sub")
+                st.button("項目入れ替えモード", on_click=ryuha_exchange_start, key="ryuha_exchange", args=(ryuha_list,))
+            return ryuha_list
+
 #戦闘特技
 @st.fragment(key="fragment_abilitys")
 def abilitys():
@@ -1729,6 +1787,8 @@ def abilitys():
                 st.session_state.ability_mode[17] = " "
                 update_ability_buf()
         st.info("※戦闘特技の置き換えは手動で行ってください")
+        ryuha_list = ryuha()
+        return ryuha_list
 
 #武器
 @st.fragment(key="fragment_weapon")
@@ -2488,9 +2548,11 @@ def maryoku_func():
                         if sum(fairy_contract_list) == 4:
                             fairy_rank = skill_data["skill"][skills_name_list.index("フェアリーテイマー")]["lv"]
                         elif sum(fairy_contract_list) == 3:
-                            fairy_rank = "3属性契約の処理を書く"
+                            fairy_rank_list = ["-","-","-","4","5","6","8","9","10","12","13","14","15","15","15","-","-","-"]
+                            fairy_rank = fairy_rank_list[skill_data["skill"][skills_name_list.index("フェアリーテイマー")]["lv"]]
                         elif sum(fairy_contract_list) == 6:
-                            fairy_rank = "5 & 特1"
+                            fairy_rank_list = ["-","-","-","2 & 特1","3 & 特1","4 & 特1","4 & 特2","5 & 特2","6 & 特2","6 & 特3","7 & 特3","8 & 特3","8 & 特4","9 & 特4","10 & 特4","10 & 特5","-","-"]
+                            fairy_rank = fairy_rank_list[skill_data["skill"][skills_name_list.index("フェアリーテイマー")]["lv"]]
                         st.write(f"ランク：{fairy_rank}")
                     maryoku_dict["フェアリーテイマー契約"] = fairy_contract_list
                 #ビブリオ処理
@@ -3122,7 +3184,7 @@ with st.expander("技能"):
         exp_info()
         st.divider()
         skills()
-abilitys()
+ryuha_list = abilitys()
 weapon_list = weapon()
 armor_list = armor()
 equipment_list = equipment()
@@ -3342,4 +3404,13 @@ with st.expander("デバッグ用"):
         st.session_state[omake2]
     else:
         st.write(f'グローバル変数:"{omake2}"は存在しません')
+
+
+# list_name = ability_passive_list
+# for data in list_name:
+#     for data in list_name:
+#         required_lv = replace_lv = 0
+#         for j in range(len(data["required_lv"][0])):
+#             replace_lv  = max(replace_lv, main_lv if data["replace_lv"][0][j] == "冒険者" else magic_lv_max if data["required_lv"][0][j] == "魔法使い" else skill_data["skill"][skills_name_list.index(data["replace_lv"][0][j])]["lv"])
+#             st.write(f"name:{data["name"]}, {replace_lv}")
 
